@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gravity Bedroom — 3D Interactive Portfolio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #14110e;
+      font-family: 'Inter', sans-serif;
+      color: #f5efe6;
+      touch-action: none;
+    }
+    .font-serif-display {
+      font-family: 'Cormorant Garamond', serif;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /* Subtle film vignette for gallery / 3D-scan mood */
+    .vignette {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 50%, rgba(20,17,14,0) 48%, rgba(16,12,9,0.58) 100%);
+      z-index: 5;
+    }
+    /* Floating 3D-projected labels */
+    .hotspot-label {
+      position: fixed;
+      z-index: 15;
+      transform: translate(-50%, -50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.35rem 0.72rem;
+      border-radius: 9999px;
+      background: rgba(24, 20, 16, 0.72);
+      border: 1px solid rgba(235, 218, 192, 0.34);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #f7f0e4;
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease, opacity 0.25s ease;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.32);
+      white-space: nowrap;
+    }
+    .hotspot-label:hover {
+      background: rgba(232, 214, 186, 0.92);
+      color: #1c1612;
+      border-color: rgba(255,255,255,0.8);
+      transform: translate(-50%, -50%) scale(1.06);
+    }
+    .hotspot-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #e5b879;
+      box-shadow: 0 0 8px #e5b879;
+      flex-shrink: 0;
+    }
+    /* Transition flash overlay when rotating through portal */
+    #portal-flash {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      background: radial-gradient(circle at 50% 50%, rgba(255,238,208,0.28), rgba(20,16,12,0.72));
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+    /* Portfolio Modal / Drawer */
+    #portfolio-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      background: rgba(12, 9, 7, 0.48);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    #portfolio-modal.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #portfolio-drawer {
+      width: min(500px, 100vw);
+      height: 100%;
+      background: rgba(22, 18, 15, 0.92);
+      border-left: 1px solid rgba(232, 214, 186, 0.22);
+      padding: 2rem 2rem 2.5rem;
+      overflow-y: auto;
+      transform: translateX(100%);
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: -20px 0 60px rgba(0,0,0,0.55);
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    #portfolio-modal.open #portfolio-drawer {
+      transform: translateX(0);
+    }
+    /* Custom scrollbar inside drawer */
+    #portfolio-drawer::-webkit-scrollbar { width: 5px; }
+    #portfolio-drawer::-webkit-scrollbar-thumb {
+      background: rgba(229, 184, 121, 0.35);
+      border-radius: 99px;
+    }
+    /* Minimal depth bar */
+    .depth-track {
+      width: 84px;
+      height: 2px;
+      background: rgba(245, 239, 230, 0.2);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .depth-fill {
+      height: 100%;
+      width: 0%;
+      background: #e5b879;
+      transition: width 0.08s linear;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Three.js Canvas Container -->
+  <div id="canvas-container" aria-label="Interactive 3D Bedroom Portfolio"></div>
+  <div class="vignette"></div>
+  <div id="portal-flash"></div>
+
+  <!-- Floating 3D-Projected Hotspot Labels -->
+  <div id="labels-layer"></div>
+
+  <!-- Minimal Top HUD -->
+  <header class="fixed top-0 left-0 right-0 z-20 flex items-start justify-between p-4 sm:p-6 pointer-events-none">
+    <div class="pointer-events-auto">
+      <h1 class="font-serif-display text-2xl sm:text-3xl font-semibold tracking-wide text-[#f7f1e6] leading-none drop-shadow">
+        The Turning Room
+      </h1>
+      <p class="mt-1 text-[11px] uppercase tracking-[0.2em] text-[#d9c8ae]/85">
+        Experimental Theatre · Research · Writing
+      </p>
+    </div>
+
+    <div class="flex flex-col items-end gap-2 pointer-events-auto">
+      <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#181410]/70 border border-[#e8d6ba]/25 backdrop-blur-md">
+        <span class="w-2 h-2 rounded-full bg-[#e5b879] animate-pulse"></span>
+        <span id="gravity-indicator" class="text-[11px] uppercase tracking-[0.14em] text-[#f5ebd9]">
+          Gravity: Sofa
+        </span>
+      </div>
+      <button id="rotate-btn" type="button"
+        class="px-3 py-1.5 rounded-full bg-[#181410]/65 hover:bg-[#e5b879] text-[#f5ebd9] hover:text-[#191410] border border-[#e8d6ba]/30 backdrop-blur-md text-[11px] uppercase tracking-[0.14em] transition-all cursor-pointer shadow-lg">
+        ↻ Rotate Room
+      </button>
+    </div>
+  </header>
+
+  <!-- Minimal Bottom Controls HUD -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 flex flex-col sm:flex-row items-center justify-between gap-3 p-4 sm:p-6 pointer-events-none">
+    <div class="pointer-events-auto hidden md:flex items-center gap-3 text-[11px] tracking-[0.06em] text-[#dfd1bc]/80 bg-[#181410]/55 border border-[#e8d6ba]/15 px-3.5 py-2 rounded-full backdrop-blur-md">
+      <span>Scroll or use buttons to walk</span>
+      <span class="opacity-40">·</span>
+      <span>Drag to look</span>
+      <span class="opacity-40">·</span>
+      <span>Walk through the doorway to rotate</span>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-2 bg-[#181410]/70 border border-[#e8d6ba]/25 px-2.5 py-2 rounded-full backdrop-blur-md shadow-xl">
+      <button id="walk-back-btn" type="button"
+        class="px-3 py-1.5 rounded-full bg-white/5 hover:bg-[#e5b879] hover:text-[#1a1410] text-xs tracking-wide transition-colors cursor-pointer"
+        aria-label="Walk Backward">
+        ↓ Back
+      </button>
+      <div class="flex flex-col items-center px-1.5">
+        <div class="depth-track"><div id="depth-fill" class="depth-fill"></div></div>
+        <span id="doorway-hint" class="mt-1 text-[9px] uppercase tracking-[0.14em] text-[#d9c8ae]/75">
+          Entrance
+        </span>
+      </div>
+      <button id="walk-fwd-btn" type="button"
+        class="px-3 py-1.5 rounded-full bg-[#e5b879]/90 hover:bg-[#f0c98e] text-[#1a1410] font-medium text-xs tracking-wide transition-colors cursor-pointer"
+        aria-label="Walk Forward">
+        ↑ Forward
+      </button>
+    </div>
+  </footer>
+
+  <!-- Portfolio Section Drawer / Modal -->
+  <div id="portfolio-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div id="portfolio-drawer">
+      <div class="flex items-start justify-between gap-4 pb-5 border-b border-[#e8d6ba]/20">
+        <div>
+          <p id="modal-kicker" class="text-[11px] uppercase tracking-[0.22em] text-[#e5b879]"></p>
+          <h2 id="modal-title" class="font-serif-display text-4xl font-semibold text-[#f8f2e8] mt-1 leading-tight"></h2>
+        </div>
+        <button id="modal-close" type="button"
+          class="w-9 h-9 rounded-full border border-[#e8d6ba]/30 hover:bg-[#e5b879] hover:text-[#1a1410] flex items-center justify-center text-lg transition-colors cursor-pointer shrink-0"
+          aria-label="Close panel">
+          ✕
+        </button>
+      </div>
+
+      <div id="modal-body" class="mt-6 space-y-5 text-sm leading-relaxed text-[#e6dac8]"></div>
+
+      <div class="mt-8 pt-5 border-t border-[#e8d6ba]/15 flex flex-wrap gap-2">
+        <button data-nav-section="bed" class="quick-nav px-3 py-1.5 rounded-full text-[11px] uppercase tracking-wider border border-[#e8d6ba]/25 hover:bg-[#e5b879] hover:text-[#1a1410] transition-colors cursor-pointer">Bed</button>
+        <button data-nav-section="sofa" class="quick-nav px-3 py-1.5 rounded-full text-[11px] uppercase tracking-wider border border-[#e8d6ba]/25 hover:bg-[#e5b879] hover:text-[#1a1410] transition-colors cursor-pointer">Sofa</button>
+        <button data-nav-section="rug" class="quick-nav px-3 py-1.5 rounded-full text-[11px] uppercase tracking-wider border border-[#e8d6ba]/25 hover:bg-[#e5b879] hover:text-[#1a1410] transition-colors cursor-pointer">Rug</button>
+        <button data-nav-section="bookshelf" class="quick-nav px-3 py-1.5 rounded-full text-[11px] uppercase tracking-wider border border-[#e8d6ba]/25 hover:bg-[#e5b879] hover:text-[#1a1410] transition-colors cursor-pointer">Bookshelf</button>
+        <button data-nav-section="painting" class="quick-nav px-3 py-1.5 rounded-full text-[11px] uppercase tracking-wider border border-[#e8d6ba]/25 hover:bg-[#e5b879] hover:text-[#1a1410] transition-colors cursor-pointer">Painting</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. PORTFOLIO CONTENT DATA
+      // =========================================================================
+      const PORTFOLIO_DATA = {
+        bed: {
+          kicker: 'Sleep · Memory & Autoethnography',
+          title: 'The Bed',
+          intro: 'Suspended above the room like a dream you can walk beneath, the bed anchors four years of solo performances, intimate scores, and autoethnographic rehearsal logs tracing space, group, and time.',
+          items: [
+            {
+              tag: '2022–2026 · Autoethnography',
+              heading: 'Four Years in Rehearsal',
+              text: 'A longitudinal field diary documenting how domestic memory bleeds into ensemble studios—mapping fatigue, insomnia, repetition, and tenderness as dramaturgical tools.'
+            },
+            {
+              tag: 'Solo Performance',
+              heading: 'Ceiling / Mattress / Breath',
+              text: 'An intimate one-performer piece built inside a taped bedroom footprint. Audiences sit along the perimeter while recorded morning voicemails and live breath overlap.'
+            },
+            {
+              tag: 'Notebook Excerpt',
+              heading: 'Notes on Horizontal Time',
+              text: 'When the floor turns into the ceiling, the body forgets what “rest” means. Rehearsal becomes a practice of waking up inside someone else’s architecture.'
+            }
+          ]
+        },
+        sofa: {
+          kicker: 'Gathering · Ensemble & Co-creation',
+          title: 'The Sofa',
+          intro: 'Where conversations drift past midnight, plates stay on the cushions, and scripts are argued into shape. This section gathers collective creations, non-hierarchical group processes, and community-based playwriting.',
+          items: [
+            {
+              tag: 'Collective Process',
+              heading: 'Horizontal Dramaturgy',
+              text: 'Devising methods without a singular directorial throne—rotating facilitation, shared authorship, and scoring conflict as generative theatrical material.'
+            },
+            {
+              tag: 'Community Playwriting',
+              heading: 'Table Readings & Living Rooms',
+              text: 'Multi-generational workshops hosted in apartments and neighborhood centers, turning oral histories into chorus texts performed where they were gathered.'
+            },
+            {
+              tag: 'Ensemble Archive',
+              heading: 'Unfinished Shirts & Warm Tea',
+              text: 'Documentation of informal rehearsal rituals: shared meals, post-show debriefs, and the quiet improvisations that happen before anyone calls “places.”'
+            }
+          ]
+        },
+        rug: {
+          kicker: 'Fieldwork · Sensory Ethnography',
+          title: 'Patchwork Rug',
+          intro: 'Woven tiles turned upright like a vertical map of neighborhoods. The rug holds site-specific practices, sensory ethnography notes, and acoustic walks across urban and domestic rehearsal spaces.',
+          items: [
+            {
+              tag: 'Site-Specific',
+              heading: 'Apartment as Threshold',
+              text: 'Staged interventions in borrowed rooms, corridors, and stairwells where the smell of dust, street traffic, and radiator hum become equal collaborators.'
+            },
+            {
+              tag: 'Sensory Method',
+              heading: 'Patchwork Field Notes',
+              text: 'Fragments organized by texture, temperature, and light rather than chronology—pairing textile patterns with verbatim transcripts and sound cues.'
+            },
+            {
+              tag: 'Urban Mapping',
+              heading: 'Walking the Rehearsal Radius',
+              text: 'Audio-guided drifts linking the studios, bus stops, and late-night cafés that quietly sustain independent experimental theatre makers.'
+            }
+          ]
+        },
+        bookshelf: {
+          kicker: 'Archive · Research & Theory',
+          title: 'The Bookshelf',
+          intro: 'Floor-to-ceiling spines standing sideways against gravity: academic writing, performance studies bibliographies, annotated prompt books, and rehearsal archives.',
+          items: [
+            {
+              tag: 'Selected Essay',
+              heading: 'Domestic Uncanny & Spatial Inversion',
+              text: 'An inquiry into how turning familiar interior architecture on its axis disrupts spectatorship, habit, and institutional neutrality.'
+            },
+            {
+              tag: 'Reading List',
+              heading: 'Core Bibliography',
+              text: 'Performance Studies · Autoethnography · Phenomenology of Space · Poetics of the Domestic · Devised Ensemble Methods · Archival Ephemera.'
+            },
+            {
+              tag: 'Rehearsal Archive',
+              heading: 'Scores, Call Sheets & Marginalia',
+              text: 'High-contrast scans of handwritten floor plans, lighting plots, timing sheets, and discarded monologues kept in chronological binders.'
+            }
+          ]
+        },
+        painting: {
+          kicker: 'Stage · Works & About',
+          title: 'The Painting & Portal',
+          intro: 'At the far end of the room sits a classical arcade echoing infinitely inward. Here live selected stage works, spatial experiments, artistic statement, and ways to collaborate.',
+          items: [
+            {
+              tag: 'Artistic Statement',
+              heading: 'Theatre as a Rotating Room',
+              text: 'I am an experimental theatre practitioner, researcher, and writer interested in how private rooms become public stages—and how gravity, memory, and ensemble can flip a room until we see it fresh.'
+            },
+            {
+              tag: 'Selected Works',
+              heading: '2021–2026 Catalogue',
+              text: 'The Turning Room (2026) · Under the Blue Chevron (2025) · Patchwork Listening (2024) · Archive of Shared Plates (2023) · Quiet Corridors (2022).'
+            },
+            {
+              tag: 'Contact & Collaboration',
+              heading: 'Open for Commissions & Dialogues',
+              text: 'Available for residencies, dramaturgical consultation, lectures, and site-specific collaborations. Email: studio@turningroom.example · IG: @theturningroom'
+            }
+          ]
+        }
+      };
+
+      // =========================================================================
+      // 2. PROCEDURAL CANVAS TEXTURES (Matching the Bedroom Photo)
+      // =========================================================================
+
+      // Warm plaster wall subtle grain
+      function createWallTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#e5dac8';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 6500; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          const v = Math.random() > 0.5 ? 'rgba(255,250,240,0.08)' : 'rgba(130,110,88,0.06)';
+          ctx.fillStyle = v;
+          ctx.fillRect(x, y, 2, 2);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      // Blue & white chevron / zigzag bedding texture
+      function createChevronTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#eef2f5';
+        ctx.fillRect(0, 0, 512, 512);
+
+        const stripeH = 26;
+        const zigW = 48;
+        const palette = ['#6c8ca0', '#eef2f5', '#9eb8c7', '#eef2f5', '#7e9cb0', '#dbe4ea'];
+
+        for (let row = -3; row < 26; row++) {
+          const y0 = row * stripeH;
+          ctx.beginPath();
+          for (let x = 0; x <= 512 + zigW; x += zigW) {
+            const peak = ((x / zigW) % 2 === 0) ? y0 : y0 + 18;
+            if (x === 0) ctx.moveTo(x, peak);
+            else ctx.lineTo(x, peak);
+          }
+          ctx.lineTo(512 + zigW, y0 + stripeH + 22);
+          ctx.lineTo(0, y0 + stripeH + 22);
+          ctx.closePath();
+          ctx.fillStyle = palette[Math.abs(row) % palette.length];
+          ctx.fill();
+
+          // Crisp thin accent line along chevron ridge
+          ctx.beginPath();
+          for (let x = 0; x <= 512 + zigW; x += zigW) {
+            const peak = ((x / zigW) % 2 === 0) ? y0 : y0 + 18;
+            if (x === 0) ctx.moveTo(x, peak);
+            else ctx.lineTo(x, peak);
+          }
+          ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Subtle fabric folds & crease shading
+        for (let i = 0; i < 18; i++) {
+          const gy = Math.random() * 512;
+          const grad = ctx.createLinearGradient(0, gy - 18, 0, gy + 18);
+          grad.addColorStop(0, 'rgba(60, 82, 98, 0)');
+          grad.addColorStop(0.5, 'rgba(48, 68, 84, 0.08)');
+          grad.addColorStop(1, 'rgba(60, 82, 98, 0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, gy - 18, 512, 36);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2.4, 2.4);
+        return tex;
+      }
+
+      // Patterned pillows for the bed
+      function createGeoPillowTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#d3dce2';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = '#5c7587';
+        ctx.lineWidth = 2;
+        for (let y = 0; y < 256; y += 24) {
+          for (let x = 0; x < 256; x += 24) {
+            ctx.beginPath();
+            ctx.moveTo(x + 12, y + 2);
+            ctx.lineTo(x + 22, y + 12);
+            ctx.lineTo(x + 12, y + 22);
+            ctx.lineTo(x + 2, y + 12);
+            ctx.closePath();
+            ctx.stroke();
+          }
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      function createDottedPillowTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#e7dfd1';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.fillStyle = '#9c8f7b';
+        for (let y = 10; y < 256; y += 18) {
+          for (let x = 10; x < 256; x += 18) {
+            ctx.beginPath();
+            ctx.arc(x + ((y / 18) % 2 === 0 ? 0 : 6), y, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      // Rich vintage-style Persian/bohemian patchwork rug (~6x9 mosaic tiles)
+      function createPatchworkRugTexture() {
+        const c = document.createElement('canvas');
+        c.width = 540; c.height = 810;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#4e3521';
+        ctx.fillRect(0, 0, 540, 810);
+
+        const colors = [
+          '#c5943c', '#b37b2c', '#a9512b', '#8f4729',
+          '#6e6b44', '#dfd1b4', '#4d3220', '#c88d42',
+          '#7b4b2a', '#d0a857', '#61422c', '#9c6334'
+        ];
+        const cols = 6, rows = 9;
+        const cw = 540 / cols, rh = 810 / rows;
+
+        for (let r = 0; r < rows; r++) {
+          for (let col = 0; col < cols; col++) {
+            const x = col * cw;
+            const y = r * rh;
+            const idx = (r * 5 + col * 7) % colors.length;
+            ctx.fillStyle = colors[idx];
+            ctx.fillRect(x + 2, y + 2, cw - 4, rh - 4);
+
+            // Stitched tile seam
+            ctx.strokeStyle = 'rgba(34, 20, 10, 0.72)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 3]);
+            ctx.strokeRect(x + 2, y + 2, cw - 4, rh - 4);
+            ctx.setLineDash([]);
+
+            // Inner border
+            ctx.strokeStyle = 'rgba(242, 224, 186, 0.42)';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(x + 8, y + 8, cw - 16, rh - 16);
+
+            // Ornate diamond / floral motif
+            ctx.save();
+            ctx.translate(x + cw / 2, y + rh / 2);
+            ctx.fillStyle = colors[(idx + 4) % colors.length];
+            ctx.beginPath();
+            ctx.moveTo(0, -rh * 0.28);
+            ctx.lineTo(cw * 0.28, 0);
+            ctx.lineTo(0, rh * 0.28);
+            ctx.lineTo(-cw * 0.28, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(42, 24, 12, 0.55)';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+
+            ctx.fillStyle = (r + col) % 2 === 0 ? 'rgba(245, 232, 198, 0.7)' : 'rgba(54, 30, 14, 0.7)';
+            ctx.beginPath();
+            ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // Subtle distressed weave grain
+        for (let i = 0; i < 4200; i++) {
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(240,226,196,0.06)' : 'rgba(28,16,8,0.08)';
+          ctx.fillRect(Math.random() * 540, Math.random() * 810, 3, 1);
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      // Classical Renaissance architectural courtyard painting (frameless canvas)
+      function createPaintingTexture() {
+        const c = document.createElement('canvas');
+        c.width = 720; c.height = 460;
+        const ctx = c.getContext('2d');
+
+        // Warm ochre & sepia stone atmosphere
+        const sky = ctx.createLinearGradient(0, 0, 0, 460);
+        sky.addColorStop(0, '#d2c7b1');
+        sky.addColorStop(0.55, '#b69c74');
+        sky.addColorStop(1, '#4c3a27');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, 720, 460);
+
+        // Perspective checkered yellow/grey tile floor
+        const floorY = 305;
+        for (let r = 0; r < 8; r++) {
+          const y1 = floorY + r * 20;
+          const y2 = y1 + 20;
+          for (let col = -1; col < 13; col++) {
+            const wTop = 58;
+            const xTop = col * wTop + (r * 2);
+            ctx.fillStyle = (r + col) % 2 === 0 ? '#d8be80' : '#585249';
+            ctx.beginPath();
+            ctx.moveTo(xTop, y1);
+            ctx.lineTo(xTop + wTop, y1);
+            ctx.lineTo(xTop + wTop + 6, y2);
+            ctx.lineTo(xTop - 6, y2);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        // Arched stone colonnade
+        ctx.fillStyle = '#c8b490';
+        ctx.fillRect(0, 34, 720, 272);
+        for (let i = 0; i < 4; i++) {
+          const ax = 95 + i * 175;
+          // Recessed arch sky/courtyard view
+          const archGrad = ctx.createLinearGradient(0, 80, 0, 290);
+          archGrad.addColorStop(0, '#99a8b0');
+          archGrad.addColorStop(1, '#c8bca2');
+          ctx.fillStyle = archGrad;
+          ctx.beginPath();
+          ctx.arc(ax, 160, 56, Math.PI, 0, false);
+          ctx.lineTo(ax + 56, 304);
+          ctx.lineTo(ax - 56, 304);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = '#755e43';
+          ctx.lineWidth = 7;
+          ctx.stroke();
+
+          // Decorative pediment cornice
+          ctx.fillStyle = '#a68c64';
+          ctx.fillRect(ax - 74, 64, 148, 14);
+        }
+
+        // Stone columns
+        [18, 178, 353, 528, 686].forEach(cx => {
+          ctx.fillStyle = '#dfd0b4';
+          ctx.fillRect(cx, 66, 20, 240);
+          ctx.fillStyle = '#9c825c';
+          ctx.fillRect(cx - 5, 58, 30, 12);
+          ctx.fillRect(cx - 4, 298, 28, 10);
+        });
+
+        // Classical statues in the arches
+        [95, 270].forEach(sx => {
+          ctx.fillStyle = '#e5dcc8';
+          ctx.fillRect(sx - 8, 185, 16, 62);
+          ctx.beginPath();
+          ctx.arc(sx, 176, 8, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Robed figures in foreground
+        const figs = [
+          { x: 118, y: 345, h: 122, col: '#8c3b2b' },
+          { x: 255, y: 332, h: 114, col: '#3d4f5c' },
+          { x: 382, y: 355, h: 132, col: '#c69a4b' },
+          { x: 465, y: 338, h: 116, col: '#5c3c28' },
+          { x: 590, y: 348, h: 126, col: '#6c5840' }
+        ];
+        figs.forEach(f => {
+          ctx.fillStyle = f.col;
+          ctx.beginPath();
+          ctx.moveTo(f.x - 19, f.y);
+          ctx.lineTo(f.x - 11, f.y - f.h + 26);
+          ctx.lineTo(f.x + 11, f.y - f.h + 26);
+          ctx.lineTo(f.x + 22, f.y);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#e2c5a4';
+          ctx.beginPath();
+          ctx.arc(f.x, f.y - f.h + 14, 10.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Warm varnish glaze & subtle canvas weave
+        ctx.fillStyle = 'rgba(130, 88, 36, 0.14)';
+        ctx.fillRect(0, 0, 720, 460);
+
+        return new THREE.CanvasTexture(c);
+      }
+
+      // Alternating sheer grey and opaque charcoal zebra roller blind
+      function createBlindTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 512;
+        const ctx = c.getContext('2d');
+        for (let y = 0; y < 512; y += 30) {
+          ctx.fillStyle = '#363432';
+          ctx.fillRect(0, y, 256, 17);
+          ctx.fillStyle = '#928e88';
+          ctx.fillRect(0, y + 17, 256, 13);
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      // =========================================================================
+      // 3. THREE.JS SCENE SETUP
+      // =========================================================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#191512');
+      scene.fog = new THREE.Fog('#191512', 11, 24);
+
+      const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 60);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      container.appendChild(renderer.domElement);
+
+      // Room dimensions & rotating root group
+      const ROOM_W = 5.6;
+      const ROOM_H = 5.2;
+      const ROOM_D = 12.2;
+      const HALF_W = ROOM_W / 2;
+      const HALF_H = ROOM_H / 2;
+      const HALF_D = ROOM_D / 2;
+
+      const roomGroup = new THREE.Group();
+      scene.add(roomGroup);
+
+      // Lighting — balanced cool-neutral daylight fill + warm recessed spotlight pools
+      const ambient = new THREE.AmbientLight('#ede6db', 0.56);
+      scene.add(ambient);
+
+      const hemi = new THREE.HemisphereLight('#f5f7fa', '#695541', 0.44);
+      roomGroup.add(hemi);
+
+      const light1 = new THREE.PointLight('#e8f0f6', 0.55, 16, 1.4);
+      light1.position.set(0, 1.4, 2.5);
+      roomGroup.add(light1);
+
+      const light2 = new THREE.PointLight('#ffe0b0', 0.9, 15, 1.4);
+      light2.position.set(0, 1.8, -3.5);
+      light2.castShadow = true;
+      light2.shadow.mapSize.width = 1024;
+      light2.shadow.mapSize.height = 1024;
+      roomGroup.add(light2);
+
+      // Warm overhead recessed spotlight cone on the painting wall
+      const paintSpot = new THREE.SpotLight('#ffd89c', 1.15, 12, Math.PI / 5.2, 0.55, 1.2);
+      paintSpot.position.set(0, HALF_H - 0.12, -HALF_D + 2.2);
+      paintSpot.target.position.set(0, 1.32, -HALF_D + 0.05);
+      roomGroup.add(paintSpot);
+      roomGroup.add(paintSpot.target);
+
+      // Warm overhead recessed spotlight cone on bookcase / wardrobe corner
+      const shelfSpot = new THREE.SpotLight('#ffd699', 0.95, 11, Math.PI / 4.8, 0.6, 1.3);
+      shelfSpot.position.set(HALF_W - 1.8, HALF_H - 0.12, -0.4);
+      shelfSpot.target.position.set(HALF_W - 0.2, 0.4, -0.5);
+      roomGroup.add(shelfSpot);
+      roomGroup.add(shelfSpot.target);
+
+      // Shared materials
+      const wallTex = createWallTexture();
+      const wallMat = new THREE.MeshStandardMaterial({
+        map: wallTex,
+        color: '#f2ece1',
+        roughness: 0.92,
+        metalness: 0.02,
+        side: THREE.BackSide
+      });
+
+      const floorTileMat = new THREE.MeshStandardMaterial({
+        color: '#d8cfc0',
+        roughness: 0.78,
+        metalness: 0.05
+      });
+
+      // Outer Room Box (seen from inside)
+      const roomBox = new THREE.Mesh(
+        new THREE.BoxGeometry(ROOM_W, ROOM_H, ROOM_D),
+        wallMat
+      );
+      roomBox.receiveShadow = true;
+      roomGroup.add(roomBox);
+
+      // Subtle architectural trim strips & pilaster columns matching the photo
+      const trimMat = new THREE.MeshStandardMaterial({ color: '#dcd2c2', roughness: 0.85 });
+      [
+        [ROOM_W, 0.12, 0.12, 0, -HALF_H + 0.06, -HALF_D + 0.06],
+        [ROOM_W, 0.12, 0.12, 0, HALF_H - 0.06, -HALF_D + 0.06],
+        [0.12, ROOM_H, 0.12, -HALF_W + 0.06, 0, -HALF_D + 0.06],
+        [0.12, ROOM_H, 0.12, HALF_W - 0.06, 0, -HALF_D + 0.06],
+        // Corner pilaster columns
+        [0.34, ROOM_H, 0.34, -HALF_W + 0.17, 0, -HALF_D + 0.17],
+        [0.34, ROOM_H, 0.34, HALF_W - 0.17, 0, -HALF_D + 0.17]
+      ].forEach(([w, h, d, x, y, z]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), trimMat);
+        m.position.set(x, y, z);
+        roomGroup.add(m);
+      });
+
+      // Helper to register clickable portfolio objects
+      const interactiveMeshes = [];
+      const hotspotAnchors = {};
+      function tagObject(obj, sectionId) {
+        obj.traverse(child => {
+          if (child.isMesh) {
+            child.userData.section = sectionId;
+            interactiveMeshes.push(child);
+          }
+        });
+      }
+
+      // =========================================================================
+      // 4. OBJECT ON FLOOR: CREAM SOFA (with pillows, black shirt, white plate)
+      // =========================================================================
+      const sofaGroup = new THREE.Group();
+      const creamMat = new THREE.MeshStandardMaterial({ color: '#ece3d2', roughness: 0.9 });
+      const woodMat = new THREE.MeshStandardMaterial({ color: '#7d4f2a', roughness: 0.58 });
+      const brownPillowMat = new THREE.MeshStandardMaterial({ color: '#5c3118', roughness: 0.86 });
+      const blackShirtMat = new THREE.MeshStandardMaterial({ color: '#18181b', roughness: 0.94 });
+      const plateMat = new THREE.MeshStandardMaterial({ color: '#eef1ec', roughness: 0.2, metalness: 0.05 });
+
+      // Short angled wooden legs
+      [[-1.14, -0.38], [1.14, -0.38], [-1.14, 0.38], [1.14, 0.38]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.026, 0.19, 10), woodMat);
+        leg.position.set(lx, 0.095, lz);
+        leg.rotation.z = lx < 0 ? 0.14 : -0.14;
+        sofaGroup.add(leg);
+      });
+
+      // Warm medium-brown exposed wooden base frame
+      const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.2, 1.06), woodMat);
+      sofaBase.position.y = 0.25;
+      sofaBase.castShadow = true;
+      sofaBase.receiveShadow = true;
+      sofaGroup.add(sofaBase);
+
+      // Soft plush split seat cushions with slight rounded overhang
+      [-0.59, 0.59].forEach(sx => {
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.34, 0.98), creamMat);
+        seat.position.set(sx, 0.5, 0.04);
+        seat.castShadow = true;
+        seat.receiveShadow = true;
+        sofaGroup.add(seat);
+      });
+
+      // Soft curved front lip across seat cushions
+      const frontLip = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 2.34, 14), creamMat);
+      frontLip.rotation.z = Math.PI / 2;
+      frontLip.position.set(0, 0.54, 0.5);
+      sofaGroup.add(frontLip);
+
+      // Plush tufted backrest cushions
+      [-0.59, 0.59].forEach(bx => {
+        const back = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.62, 0.28), creamMat);
+        back.position.set(bx, 0.88, -0.34);
+        back.rotation.x = -0.14;
+        back.castShadow = true;
+        sofaGroup.add(back);
+      });
+
+      // Rounded cream armrests
+      [-1.22, 1.22].forEach(ax => {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.48, 1.0), creamMat);
+        arm.position.set(ax, 0.64, 0);
+        arm.castShadow = true;
+        sofaGroup.add(arm);
+
+        const armCap = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 1.0, 14), creamMat);
+        armCap.rotation.x = Math.PI / 2;
+        armCap.position.set(ax, 0.88, 0);
+        sofaGroup.add(armCap);
+      });
+
+      // Dark brown velvet throw pillow (left)
+      const brownPillow = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.44, 0.17), brownPillowMat);
+      brownPillow.position.set(-0.7, 0.84, -0.1);
+      brownPillow.rotation.set(-0.28, 0.28, 0.18);
+      sofaGroup.add(brownPillow);
+
+      // Cream square throw pillow beside it
+      const creamPillow = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.41, 0.15), creamMat);
+      creamPillow.position.set(0.18, 0.82, -0.13);
+      creamPillow.rotation.set(-0.22, -0.18, -0.12);
+      sofaGroup.add(creamPillow);
+
+      // Black cloth/shirt draped over right armrest
+      const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.5, 0.36), blackShirtMat);
+      shirt.position.set(1.2, 0.8, 0.08);
+      shirt.rotation.z = -0.22;
+      sofaGroup.add(shirt);
+
+      // Small folded dark fabric/bag on the left front edge
+      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.13, 0.26), blackShirtMat);
+      bag.position.set(-0.92, 0.71, 0.3);
+      bag.rotation.y = 0.28;
+      sofaGroup.add(bag);
+
+      // Small white ceramic plate resting on the seat cushion
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.12, 0.045, 24), plateMat);
+      plate.position.set(-0.28, 0.69, 0.19);
+      sofaGroup.add(plate);
+
+      sofaGroup.position.set(0, -HALF_H, 0.4);
+      roomGroup.add(sofaGroup);
+      tagObject(sofaGroup, 'sofa');
+      hotspotAnchors.sofa = new THREE.Vector3(0, -HALF_H + 1.35, 0.4);
+
+      // =========================================================================
+      // 5. OBJECT ON CEILING (UPSIDE DOWN): DOUBLE BED WITH BLUE CHEVRON DUVET
+      // =========================================================================
+      const bedGroup = new THREE.Group();
+      const whiteFrameMat = new THREE.MeshStandardMaterial({ color: '#f1ede6', roughness: 0.68 });
+      const chevronTex = createChevronTexture();
+      const chevronMat = new THREE.MeshStandardMaterial({ map: chevronTex, roughness: 0.88 });
+      const geoPillowMat = new THREE.MeshStandardMaterial({ map: createGeoPillowTexture(), roughness: 0.9 });
+      const dotPillowMat = new THREE.MeshStandardMaterial({ map: createDottedPillowTexture(), roughness: 0.9 });
+      const plushMat = new THREE.MeshStandardMaterial({ color: '#b99368', roughness: 0.95 });
+      const tissueMat = new THREE.MeshStandardMaterial({ color: '#f4f2ee', roughness: 0.6 });
+      const laptopMat = new THREE.MeshStandardMaterial({ color: '#222426', roughness: 0.38, metalness: 0.45 });
+
+      // Low, wide modern white platform bed frame with thick squared-off edges
+      const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(2.86, 0.3, 2.66), whiteFrameMat);
+      bedFrame.position.y = 0.16;
+      bedFrame.castShadow = true;
+      bedGroup.add(bedFrame);
+
+      // Mattress with pale steel-blue & white chevron fitted sheet
+      const mattress = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.34, 2.42), chevronMat);
+      mattress.position.y = 0.46;
+      bedGroup.add(mattress);
+
+      // Sculpted crumpled duvet mounds (organic displaced geometry)
+      const duvetPositions = [
+        [-0.68, 0.69, -0.3, 1.38, 0.46, 1.0],
+        [0.02, 0.72, -0.18, 1.48, 0.5, 1.05],
+        [0.7, 0.68, -0.28, 1.3, 0.44, 0.96],
+        [-0.6, 0.71, 0.42, 1.42, 0.48, 1.02],
+        [0.14, 0.73, 0.52, 1.38, 0.52, 0.98],
+        [0.74, 0.67, 0.38, 1.24, 0.4, 0.9],
+        [-0.18, 0.78, 0.12, 1.15, 0.36, 0.82]
+      ];
+      duvetPositions.forEach(([x, y, z, sx, sy, sz]) => {
+        const lump = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), chevronMat);
+        lump.scale.set(sx, sy, sz);
+        lump.position.set(x, y, z);
+        bedGroup.add(lump);
+      });
+
+      // Small plush beige/tan stuffed toy peeking out from beneath duvet edge
+      const plush = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), plushMat);
+      plush.scale.set(1.25, 0.7, 1.45);
+      plush.position.set(-0.28, 0.64, 0.94);
+      bedGroup.add(plush);
+
+      // Two patterned pillows (grey-blue geometric, cream dotted)
+      const pLeft = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.18, 0.48), geoPillowMat);
+      pLeft.position.set(-0.56, 0.73, -0.84);
+      pLeft.rotation.y = 0.08;
+      bedGroup.add(pLeft);
+
+      const pRight = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.18, 0.48), dotPillowMat);
+      pRight.position.set(0.56, 0.73, -0.84);
+      pRight.rotation.y = -0.06;
+      bedGroup.add(pRight);
+
+      // Tall flat white padded/ledge headboard storage shelf
+      const headboard = new THREE.Mesh(new THREE.BoxGeometry(2.86, 1.05, 0.36), whiteFrameMat);
+      headboard.position.set(0, 0.52, -1.32);
+      bedGroup.add(headboard);
+
+      // Two-part padded beige/taupe top cushions on the headboard ledge
+      const padMat = new THREE.MeshStandardMaterial({ color: '#c7bcae', roughness: 0.88 });
+      [-0.71, 0.71].forEach(px => {
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.07, 0.38), padMat);
+        pad.position.set(px, 1.06, -1.32);
+        bedGroup.add(pad);
+      });
+
+      // Grey power strip on the left side of the headboard
+      const stripMat = new THREE.MeshStandardMaterial({ color: '#8e9296', roughness: 0.65 });
+      const powerStrip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.14), stripMat);
+      powerStrip.position.set(-0.5, 1.12, -1.32);
+      bedGroup.add(powerStrip);
+
+      // White tissue box, black laptop/tablet, and bedside chargers/bottles on ledge
+      const tissueBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.15, 0.18), tissueMat);
+      tissueBox.position.set(0.24, 1.16, -1.32);
+      bedGroup.add(tissueBox);
+
+      const tissuePlume = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.11, 5), tissueMat);
+      tissuePlume.position.set(0.24, 1.28, -1.32);
+      bedGroup.add(tissuePlume);
+
+      const laptop = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.32), laptopMat);
+      laptop.position.set(-0.88, 1.11, -1.32);
+      bedGroup.add(laptop);
+
+      const charger1 = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.14, 10), tissueMat);
+      charger1.position.set(-0.36, 1.17, -1.34);
+      bedGroup.add(charger1);
+
+      const charger2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.12), tissueMat);
+      charger2.position.set(-0.52, 1.16, -1.3);
+      bedGroup.add(charger2);
+
+      // Flip upside down and attach to the ceiling
+      bedGroup.rotation.z = Math.PI;
+      bedGroup.position.set(0, HALF_H, -0.6);
+      roomGroup.add(bedGroup);
+      tagObject(bedGroup, 'bed');
+      hotspotAnchors.bed = new THREE.Vector3(0, HALF_H - 1.35, -0.6);
+
+      // =========================================================================
+      // 6. OBJECT ON LEFT WALL: WARM PATCHWORK RUG & ROUND FAUX-FUR MAT
+      // =========================================================================
+      const rugGroup = new THREE.Group();
+      const rugTex = createPatchworkRugTexture();
+      const rugMat = new THREE.MeshStandardMaterial({ map: rugTex, roughness: 0.96 });
+      const rugMesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 3.25, 4.5), rugMat);
+      rugMesh.receiveShadow = true;
+      rugGroup.add(rugMesh);
+
+      // Woven fringe tassels along short ends
+      const fringeMat = new THREE.MeshStandardMaterial({ color: '#e2d3b5', roughness: 1 });
+      [-2.3, 2.3].forEach(fz => {
+        const fringe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 3.25, 0.12), fringeMat);
+        fringe.position.set(0.01, 0, fz);
+        rugGroup.add(fringe);
+      });
+
+      // Adjacent round fuzzy white/light-grey faux-fur circular accent mat
+      const furMat = new THREE.MeshStandardMaterial({ color: '#e3e1dc', roughness: 0.98 });
+      const roundMat = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.68, 0.05, 28), furMat);
+      roundMat.rotation.z = Math.PI / 2;
+      roundMat.position.set(0.04, -0.9, -2.95);
+      rugGroup.add(roundMat);
+
+      rugGroup.position.set(-HALF_W + 0.05, 0, -0.2);
+      roomGroup.add(rugGroup);
+      tagObject(rugGroup, 'rug');
+      hotspotAnchors.rug = new THREE.Vector3(-HALF_W + 0.45, 0.1, -0.2);
+
+      // =========================================================================
+      // 7. OBJECT ON RIGHT WALL: BOOKSHELF, WARDROBE DOORS & ZEBRA BLIND
+      // =========================================================================
+      const shelfGroup = new THREE.Group();
+      const cabinetMat = new THREE.MeshStandardMaterial({ color: '#bfb5a7', roughness: 0.8 });
+      const darkCabinetMat = new THREE.MeshStandardMaterial({ color: '#4c453e', roughness: 0.86 });
+
+      // Sleek matte greige/taupe two-door sliding wardrobe
+      const wardrobe = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.35, 1.85), cabinetMat);
+      wardrobe.position.set(0, -0.08, -1.55);
+      shelfGroup.add(wardrobe);
+
+      // Vertical recessed seam
+      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.47, 4.32, 0.045), darkCabinetMat);
+      seam.position.set(0, -0.08, -1.55);
+      shelfGroup.add(seam);
+
+      // Recessed tall narrow built-in bookcase (~7 shelves densely packed)
+      const shelfBack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 4.35, 1.5), darkCabinetMat);
+      shelfBack.position.set(0.05, -0.08, 0.18);
+      shelfGroup.add(shelfBack);
+
+      const bookColors = [
+        '#1f2a44', '#6e262b', '#e6dfd3', '#2d5a5e',
+        '#2c2c30', '#c0903d', '#f2efe9', '#5a4332', '#3c4c63'
+      ];
+      for (let s = 0; s < 7; s++) {
+        const sy = -1.9 + s * 0.58;
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.05, 1.5), cabinetMat);
+        plank.position.set(0, sy, 0.18);
+        shelfGroup.add(plank);
+
+        let bz = -0.45;
+        for (let b = 0; b < 9; b++) {
+          const bw = 0.065 + ((b + s) % 3) * 0.032;
+          const bh = 0.28 + ((b * 2 + s) % 4) * 0.055;
+          const bookMat = new THREE.MeshStandardMaterial({
+            color: bookColors[(b + s * 3) % bookColors.length],
+            roughness: 0.85
+          });
+          const book = new THREE.Mesh(new THREE.BoxGeometry(0.28, bh, bw), bookMat);
+          book.position.set(-0.08, sy + bh / 2 + 0.025, bz);
+          shelfGroup.add(book);
+          bz += bw + 0.028;
+        }
+      }
+
+      // Horizontal striped zebra roller blind
+      const blindTex = createBlindTexture();
+      const blindMat = new THREE.MeshStandardMaterial({ map: blindTex, roughness: 0.9 });
+      const blind = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.55, 1.2), blindMat);
+      blind.position.set(0.14, 0.72, 1.65);
+      shelfGroup.add(blind);
+
+      // Tiny collage of photo prints / postcards pinned to the white wall
+      const cardColors = ['#d8c9b0', '#705844', '#a4644c', '#3c4856', '#dfd6c7'];
+      for (let i = 0; i < 5; i++) {
+        const pc = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.22, 0.28),
+          new THREE.MeshStandardMaterial({ color: cardColors[i], roughness: 0.8 })
+        );
+        pc.rotation.y = -Math.PI / 2;
+        pc.position.set(0.18, 0.95 + (i % 2) * 0.34, 2.55 + Math.floor(i / 2) * 0.28);
+        shelfGroup.add(pc);
+      }
+
+      // Tiny framed dark-red postcard near right corner
+      const redCard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.04, 0.34, 0.28),
+        new THREE.MeshStandardMaterial({ color: '#6b2024', roughness: 0.75 })
+      );
+      redCard.position.set(0.18, 0.8, -2.95);
+      shelfGroup.add(redCard);
+
+      shelfGroup.position.set(HALF_W - 0.24, 0, -0.5);
+      roomGroup.add(shelfGroup);
+      tagObject(shelfGroup, 'bookshelf');
+      hotspotAnchors.bookshelf = new THREE.Vector3(HALF_W - 0.75, 0.2, 0.2);
+
+      // =========================================================================
+      // 8. FAR END WALL: CLASSICAL PAINTING & INFINITE RECURSIVE DOORWAY
+      // =========================================================================
+      const endGroup = new THREE.Group();
+
+      // Frameless canvas print of the classical Renaissance courtyard painting
+      const paintingTex = createPaintingTexture();
+      const paintingCanvas = new THREE.Mesh(
+        new THREE.BoxGeometry(2.75, 1.76, 0.06),
+        new THREE.MeshStandardMaterial({ map: paintingTex, roughness: 0.74 })
+      );
+      paintingCanvas.position.set(0, 1.32, 0.08);
+      endGroup.add(paintingCanvas);
+
+      // Framed doorway / portal beneath the painting
+      const portalW = 1.65;
+      const portalH = 2.05;
+      const portalFrame = new THREE.Mesh(new THREE.BoxGeometry(portalW + 0.26, portalH + 0.18, 0.22), trimMat);
+      portalFrame.position.set(0, -HALF_H + portalH / 2, 0.08);
+      endGroup.add(portalFrame);
+
+      // Recursive miniature tunnel inside the doorway (visual illusion of the room repeating)
+      const portalInterior = new THREE.Group();
+      portalInterior.position.set(0, -HALF_H + portalH / 2, -0.02);
+
+      const miniDepth = 4.2;
+      for (let i = 0; i < 4; i++) {
+        const s = Math.pow(0.72, i);
+        const zOff = -i * 1.05;
+        const ring = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(portalW * s, portalH * s, 0.9)),
+          new THREE.LineBasicMaterial({ color: i % 2 === 0 ? '#e5b879' : '#c9b496' })
+        );
+        ring.position.z = zOff - 0.45;
+        portalInterior.add(ring);
+
+        // Mini sofa & mini bed silhouettes inside the portal
+        const mSofa = new THREE.Mesh(new THREE.BoxGeometry(0.65 * s, 0.2 * s, 0.25 * s), creamMat);
+        mSofa.position.set(0, (-portalH * s) / 2 + 0.12 * s, zOff - 0.4);
+        portalInterior.add(mSofa);
+
+        const mBed = new THREE.Mesh(new THREE.BoxGeometry(0.65 * s, 0.18 * s, 0.35 * s), chevronMat);
+        mBed.position.set(0, (portalH * s) / 2 - 0.12 * s, zOff - 0.4);
+        portalInterior.add(mBed);
+
+        const mRug = new THREE.Mesh(new THREE.PlaneGeometry(0.45 * s, 0.6 * s), rugMat);
+        mRug.rotation.y = Math.PI / 2;
+        mRug.position.set((-portalW * s) / 2 + 0.02, 0, zOff - 0.4);
+        portalInterior.add(mRug);
+      }
+
+      // Warm dark glow backing inside the portal
+      const portalBack = new THREE.Mesh(
+        new THREE.BoxGeometry(portalW, portalH, miniDepth),
+        new THREE.MeshBasicMaterial({ color: '#1b1510', side: THREE.BackSide })
+      );
+      portalBack.position.z = -miniDepth / 2;
+      portalInterior.add(portalBack);
+
+      const portalGlow = new THREE.PointLight('#ffd699', 0.85, 5);
+      portalGlow.position.set(0, 0, -1.6);
+      portalInterior.add(portalGlow);
+
+      endGroup.add(portalInterior);
+      endGroup.position.set(0, 0, -HALF_D + 0.02);
+      roomGroup.add(endGroup);
+
+      // Make painting clickable
+      tagObject(paintingCanvas, 'painting');
+      hotspotAnchors.painting = new THREE.Vector3(0, 1.32, -HALF_D + 0.35);
+
+      // =========================================================================
+      // 9. FLOATING 3D-PROJECTED HTML LABELS
+      // =========================================================================
+      const labelsLayer = document.getElementById('labels-layer');
+      const labelDefs = [
+        { id: 'bed', text: 'Bed · Sleep & Memory' },
+        { id: 'sofa', text: 'Sofa · Ensemble' },
+        { id: 'rug', text: 'Patchwork Rug' },
+        { id: 'bookshelf', text: 'Bookshelf · Archive' },
+        { id: 'painting', text: 'Painting · Works' }
+      ];
+      const labelEls = {};
+      labelDefs.forEach(def => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hotspot-label';
+        btn.innerHTML = `<span class="hotspot-dot"></span><span>${def.text}</span>`;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openModal(def.id);
+        });
+        labelsLayer.appendChild(btn);
+        labelEls[def.id] = btn;
+      });
+
+      // =========================================================================
+      // 10. CONTROLS: SCROLL/BUTTONS TO WALK, DRAG TO LOOK, INFINITE ROTATION
+      // =========================================================================
+      const GRAVITY_NAMES = ['Sofa', 'Patchwork Rug', 'Bed', 'Bookshelf'];
+      let gravityIndex = 0;
+      let targetRoomRotZ = 0;
+      let currentRoomRotZ = 0;
+      let isRotatingPortal = false;
+
+      const ENTRANCE_Z = 4.9;
+      const PORTAL_TRIGGER_Z = -4.2;
+      let targetZ = ENTRANCE_Z;
+      let currentZ = ENTRANCE_Z;
+
+      let yaw = 0;
+      let pitch = 0;
+      let targetYaw = 0;
+      let targetPitch = 0;
+      let isDragging = false;
+      let pointerDownPos = { x: 0, y: 0 };
+      let lastPointer = { x: 0, y: 0 };
+      let movedSinceDown = false;
+
+      const gravityEl = document.getElementById('gravity-indicator');
+      const depthFillEl = document.getElementById('depth-fill');
+      const doorwayHintEl = document.getElementById('doorway-hint');
+      const flashEl = document.getElementById('portal-flash');
+
+      function triggerPortalRotation() {
+        if (isRotatingPortal) return;
+        isRotatingPortal = true;
+        gravityIndex = (gravityIndex + 1) % 4;
+        targetRoomRotZ -= Math.PI / 2;
+        gravityEl.textContent = `Gravity: ${GRAVITY_NAMES[gravityIndex]}`;
+
+        flashEl.style.opacity = '1';
+        setTimeout(() => { flashEl.style.opacity = '0'; }, 320);
+
+        // Smoothly reset viewer back to the entrance for the next walk-through
+        targetZ = ENTRANCE_Z;
+        setTimeout(() => {
+          isRotatingPortal = false;
+        }, 900);
+      }
+
+      document.getElementById('rotate-btn').addEventListener('click', triggerPortalRotation);
+
+      function stepWalk(delta) {
+        if (isRotatingPortal || modalEl.classList.contains('open')) return;
+        targetZ = Math.max(PORTAL_TRIGGER_Z - 0.5, Math.min(ENTRANCE_Z + 0.3, targetZ + delta));
+        if (targetZ <= PORTAL_TRIGGER_Z) {
+          triggerPortalRotation();
+        }
+      }
+
+      // Mouse wheel scrolling to walk forward/back
+      window.addEventListener('wheel', (e) => {
+        if (modalEl.classList.contains('open')) return;
+        stepWalk(e.deltaY * 0.0055);
+      }, { passive: true });
+
+      // On-screen walk buttons
+      document.getElementById('walk-fwd-btn').addEventListener('click', () => stepWalk(-1.1));
+      document.getElementById('walk-back-btn').addEventListener('click', () => stepWalk(1.1));
+
+      // Keyboard W/S & Arrow keys
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { closeModal(); return; }
+        if (modalEl.classList.contains('open')) return;
+        if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') stepWalk(-0.9);
+        if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') stepWalk(0.9);
+      });
+
+      // Drag to look around (mouse + touch)
+      container.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        movedSinceDown = false;
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+        lastPointer = { x: e.clientX, y: e.clientY };
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging || modalEl.classList.contains('open')) return;
+        const dx = e.clientX - lastPointer.x;
+        const dy = e.clientY - lastPointer.y;
+        if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 5) {
+          movedSinceDown = true;
+        }
+        targetYaw = Math.max(-0.85, Math.min(0.85, targetYaw - dx * 0.0042));
+        targetPitch = Math.max(-0.62, Math.min(0.62, targetPitch - dy * 0.0038));
+        lastPointer = { x: e.clientX, y: e.clientY };
+      });
+
+      // Raycasting on clean click/tap
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+
+      window.addEventListener('pointerup', (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        if (!movedSinceDown && !modalEl.classList.contains('open')) {
+          pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+          pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+          raycaster.setFromCamera(pointerNDC, camera);
+          const hits = raycaster.intersectObjects(interactiveMeshes, false);
+          if (hits.length > 0 && hits[0].object.userData.section) {
+            openModal(hits[0].object.userData.section);
+          }
+        }
+      });
+
+      // =========================================================================
+      // 11. PORTFOLIO MODAL / DRAWER LOGIC
+      // =========================================================================
+      const modalEl = document.getElementById('portfolio-modal');
+      const modalKicker = document.getElementById('modal-kicker');
+      const modalTitle = document.getElementById('modal-title');
+      const modalBody = document.getElementById('modal-body');
+
+      function openModal(sectionId) {
+        const data = PORTFOLIO_DATA[sectionId];
+        if (!data) return;
+        modalKicker.textContent = data.kicker;
+        modalTitle.textContent = data.title;
+        modalBody.innerHTML = `
+          <p class="text-[#efe5d6] text-[15px] leading-relaxed">${data.intro}</p>
+          <div class="space-y-4 pt-2">
+            ${data.items.map(item => `
+              <article class="p-4 rounded-xl bg-white/[0.04] border border-[#e8d6ba]/15 hover:border-[#e5b879]/45 transition-colors">
+                <span class="text-[10px] uppercase tracking-[0.18em] text-[#e5b879]">${item.tag}</span>
+                <h3 class="font-serif-display text-2xl text-[#f8f2e8] mt-1">${item.heading}</h3>
+                <p class="mt-1.5 text-[#d9cbb7] text-[13px] leading-relaxed">${item.text}</p>
+              </article>
+            `).join('')}
+          </div>
+        `;
+        modalEl.classList.add('open');
+      }
+
+      function closeModal() {
+        modalEl.classList.remove('open');
+      }
+
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      modalEl.addEventListener('click', (e) => {
+        if (e.target === modalEl) closeModal();
+      });
+      document.querySelectorAll('.quick-nav').forEach(btn => {
+        btn.addEventListener('click', () => openModal(btn.dataset.navSection));
+      });
+
+      // =========================================================================
+      // 12. RESIZE & ANIMATION LOOP
+      // =========================================================================
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const projVec = new THREE.Vector3();
+
+      function updateLabels() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        labelDefs.forEach(def => {
+          const el = labelEls[def.id];
+          const localAnchor = hotspotAnchors[def.id];
+          if (!localAnchor) return;
+
+          projVec.copy(localAnchor);
+          roomGroup.localToWorld(projVec);
+          projVec.project(camera);
+
+          const isBehind = projVec.z > 1 || projVec.z < -1;
+          const x = (projVec.x * 0.5 + 0.5) * w;
+          const y = (-projVec.y * 0.5 + 0.5) * h;
+
+          if (isBehind || x < -40 || x > w + 40 || y < -40 || y > h + 40 || modalEl.classList.contains('open')) {
+            el.style.opacity = '0';
+            el.style.pointerEvents = 'none';
+          } else {
+            el.style.opacity = '1';
+            el.style.pointerEvents = 'auto';
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+          }
+        });
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+
+        // Smooth camera depth & look damping
+        currentZ += (targetZ - currentZ) * 0.08;
+        yaw += (targetYaw - yaw) * 0.09;
+        pitch += (targetPitch - pitch) * 0.09;
+        currentRoomRotZ += (targetRoomRotZ - currentRoomRotZ) * 0.065;
+
+        roomGroup.rotation.z = currentRoomRotZ;
+
+        camera.position.set(0, -0.35, currentZ);
+        camera.rotation.order = 'YXZ';
+        camera.rotation.y = yaw;
+        camera.rotation.x = pitch;
+
+        // Update minimal depth progress bar
+        const progress = Math.max(0, Math.min(1, (ENTRANCE_Z - currentZ) / (ENTRANCE_Z - PORTAL_TRIGGER_Z)));
+        depthFillEl.style.width = `${progress * 100}%`;
+        doorwayHintEl.textContent = progress > 0.78 ? 'Portal Ahead' : (progress < 0.12 ? 'Entrance' : 'Walking');
+
+        renderer.render(scene, camera);
+        updateLabels();
+      }
+
+      window.onload = function () {
+        animate();
+      };
+    })();
+  </script>
+</body>
+</html>
