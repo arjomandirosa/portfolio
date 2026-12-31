@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>Gravity Bedroom — 3D Interactive Portfolio</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -57,26 +57,30 @@
       display: inline-flex;
       align-items: center;
       gap: 0.45rem;
-      padding: 0.35rem 0.72rem;
+      padding: 0.42rem 0.82rem;
+      min-height: 36px;
       border-radius: 9999px;
-      background: rgba(24, 20, 16, 0.72);
-      border: 1px solid rgba(235, 218, 192, 0.34);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: rgba(24, 20, 16, 0.78);
+      border: 1px solid rgba(235, 218, 192, 0.36);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       color: #f7f0e4;
-      font-size: 0.72rem;
+      font-size: clamp(0.65rem, 1.5vw, 0.74rem);
       letter-spacing: 0.08em;
       text-transform: uppercase;
       cursor: pointer;
       transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease, opacity 0.25s ease;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.32);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.36);
       white-space: nowrap;
+      max-width: calc(100vw - 1.5rem);
     }
-    .hotspot-label:hover {
-      background: rgba(232, 214, 186, 0.92);
+    .hotspot-label:hover,
+    .hotspot-label:focus-visible {
+      background: rgba(232, 214, 186, 0.95);
       color: #1c1612;
-      border-color: rgba(255,255,255,0.8);
+      border-color: rgba(255,255,255,0.85);
       transform: translate(-50%, -50%) scale(1.06);
+      outline: none;
     }
     .hotspot-dot {
       width: 6px;
@@ -102,11 +106,11 @@
       inset: 0;
       z-index: 40;
       display: flex;
-      align-items: center;
+      align-items: stretch;
       justify-content: flex-end;
-      background: rgba(12, 9, 7, 0.48);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
+      background: rgba(12, 9, 7, 0.56);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.3s ease;
@@ -116,11 +120,11 @@
       pointer-events: auto;
     }
     #portfolio-drawer {
-      width: min(500px, 100vw);
-      height: 100%;
-      background: rgba(22, 18, 15, 0.92);
-      border-left: 1px solid rgba(232, 214, 186, 0.22);
-      padding: 2rem 2rem 2.5rem;
+      width: min(540px, 100vw);
+      height: 100dvh;
+      background: rgba(22, 18, 15, 0.95);
+      border-left: 1px solid rgba(232, 214, 186, 0.24);
+      padding: clamp(1.25rem, 4vw, 2.25rem);
       overflow-y: auto;
       transform: translateX(100%);
       transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
@@ -139,17 +143,80 @@
     }
     /* Minimal depth bar */
     .depth-track {
-      width: 84px;
-      height: 2px;
-      background: rgba(245, 239, 230, 0.2);
+      width: clamp(56px, 12vw, 76px);
+      height: 1.5px;
+      background: rgba(245, 239, 230, 0.18);
       border-radius: 99px;
       overflow: hidden;
     }
     .depth-fill {
       height: 100%;
       width: 0%;
-      background: #e5b879;
+      background: rgba(244, 168, 194, 0.9);
       transition: width 0.08s linear;
+    }
+    .quick-nav.active {
+      background: #f2a7c1;
+      color: #1a1410;
+      border-color: #f2a7c1;
+      font-weight: 600;
+    }
+    .ghost-btn {
+      background: rgba(242, 167, 193, 0.14);
+      border: 1px solid rgba(242, 167, 193, 0.55);
+      color: #ffdce8;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+    .ghost-btn:hover,
+    .ghost-btn:focus-visible {
+      background: #f2a7c1;
+      border-color: #f2a7c1;
+      color: #191410;
+      outline: none;
+    }
+    .filter-pill {
+      padding: 0.35rem 0.72rem;
+      border-radius: 9999px;
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      border: 1px solid rgba(242, 167, 193, 0.32);
+      color: #e6dac8;
+      background: rgba(255, 255, 255, 0.03);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .filter-pill.is-active,
+    .filter-pill:hover {
+      background: #f2a7c1;
+      border-color: #f2a7c1;
+      color: #191410;
+      font-weight: 600;
+    }
+    .work-card {
+      border-radius: 1rem;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(232, 214, 186, 0.16);
+      padding: 1rem 1.1rem;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .work-card:hover {
+      border-color: rgba(242, 167, 193, 0.6);
+      transform: translateY(-1px);
+    }
+    @media (max-width: 640px) {
+      #portfolio-drawer {
+        width: 100vw;
+        border-left: none;
+        border-top: 1px solid rgba(232, 214, 186, 0.24);
+        border-radius: 1.25rem 1.25rem 0 0;
+        height: 92dvh;
+        margin-top: auto;
+        transform: translateY(100%);
+      }
+      #portfolio-modal.open #portfolio-drawer {
+        transform: translateY(0);
+      }
     }
   </style>
 </head>
@@ -164,56 +231,49 @@
   <div id="labels-layer"></div>
 
   <!-- Minimal Top HUD -->
-  <header class="fixed top-0 left-0 right-0 z-20 flex items-start justify-between p-4 sm:p-6 pointer-events-none">
+  <header class="fixed top-0 left-0 right-0 z-20 flex items-start justify-between gap-3 p-4 sm:p-7 pointer-events-none">
     <div class="pointer-events-auto">
-      <h1 class="font-serif-display text-2xl sm:text-3xl font-semibold tracking-wide text-[#f7f1e6] leading-none drop-shadow">
+      <h1 class="font-serif-display text-2xl sm:text-3xl font-normal tracking-wide text-[#f7f1e6] leading-none drop-shadow">
         The Turning Room
       </h1>
-      <p class="mt-1 text-[11px] uppercase tracking-[0.2em] text-[#d9c8ae]/85">
-        Experimental Theatre · Research · Writing
+      <p class="mt-1.5 text-[10px] uppercase tracking-[0.22em] text-[#d9c8ae]/75">
+        Theatre · Research · Writing
       </p>
     </div>
 
-    <div class="flex flex-col items-end gap-2 pointer-events-auto">
-      <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#181410]/70 border border-[#e8d6ba]/25 backdrop-blur-md">
-        <span class="w-2 h-2 rounded-full bg-[#e5b879] animate-pulse"></span>
-        <span id="gravity-indicator" class="text-[11px] uppercase tracking-[0.14em] text-[#f5ebd9]">
-          Gravity: Sofa
-        </span>
-      </div>
+    <div class="flex items-center gap-3 pointer-events-auto">
+      <span id="gravity-indicator" class="hidden sm:inline text-[10px] uppercase tracking-[0.2em] text-[#d9c8ae]/70">
+        Sofa
+      </span>
       <button id="rotate-btn" type="button"
-        class="px-3 py-1.5 rounded-full bg-[#181410]/65 hover:bg-[#e5b879] text-[#f5ebd9] hover:text-[#191410] border border-[#e8d6ba]/30 backdrop-blur-md text-[11px] uppercase tracking-[0.14em] transition-all cursor-pointer shadow-lg">
-        ↻ Rotate Room
+        class="ghost-btn px-3.5 py-2 rounded-full text-[10px] uppercase tracking-[0.18em] cursor-pointer">
+        Rotate
       </button>
     </div>
   </header>
 
   <!-- Minimal Bottom Controls HUD -->
-  <footer class="fixed bottom-0 left-0 right-0 z-20 flex flex-col sm:flex-row items-center justify-between gap-3 p-4 sm:p-6 pointer-events-none">
-    <div class="pointer-events-auto hidden md:flex items-center gap-3 text-[11px] tracking-[0.06em] text-[#dfd1bc]/80 bg-[#181410]/55 border border-[#e8d6ba]/15 px-3.5 py-2 rounded-full backdrop-blur-md">
-      <span>Scroll or use buttons to walk</span>
-      <span class="opacity-40">·</span>
-      <span>Drag to look</span>
-      <span class="opacity-40">·</span>
-      <span>Walk through the doorway to rotate</span>
-    </div>
+  <footer class="fixed bottom-0 left-0 right-0 z-20 flex items-center justify-center sm:justify-between gap-4 p-4 sm:p-7 pointer-events-none">
+    <p class="pointer-events-auto hidden md:block text-[10px] uppercase tracking-[0.2em] text-[#dfd1bc]/55">
+      Scroll to walk · Drag to look · Click objects
+    </p>
 
-    <div class="pointer-events-auto flex items-center gap-2 bg-[#181410]/70 border border-[#e8d6ba]/25 px-2.5 py-2 rounded-full backdrop-blur-md shadow-xl">
+    <div class="pointer-events-auto flex items-center gap-2.5 bg-[#14110e]/55 border border-[#e8d6ba]/15 px-2.5 py-1.5 rounded-full backdrop-blur-md">
       <button id="walk-back-btn" type="button"
-        class="px-3 py-1.5 rounded-full bg-white/5 hover:bg-[#e5b879] hover:text-[#1a1410] text-xs tracking-wide transition-colors cursor-pointer"
+        class="ghost-btn px-3 py-1.5 rounded-full text-[11px] tracking-wider cursor-pointer"
         aria-label="Walk Backward">
-        ↓ Back
+        Back
       </button>
-      <div class="flex flex-col items-center px-1.5">
+      <div class="flex flex-col items-center px-1">
         <div class="depth-track"><div id="depth-fill" class="depth-fill"></div></div>
-        <span id="doorway-hint" class="mt-1 text-[9px] uppercase tracking-[0.14em] text-[#d9c8ae]/75">
+        <span id="doorway-hint" class="mt-1 text-[8px] uppercase tracking-[0.18em] text-[#d9c8ae]/65">
           Entrance
         </span>
       </div>
       <button id="walk-fwd-btn" type="button"
-        class="px-3 py-1.5 rounded-full bg-[#e5b879]/90 hover:bg-[#f0c98e] text-[#1a1410] font-medium text-xs tracking-wide transition-colors cursor-pointer"
+        class="ghost-btn px-3 py-1.5 rounded-full text-[11px] tracking-wider cursor-pointer"
         aria-label="Walk Forward">
-        ↑ Forward
+        Forward
       </button>
     </div>
   </footer>
@@ -224,10 +284,10 @@
       <div class="flex items-start justify-between gap-4 pb-5 border-b border-[#e8d6ba]/20">
         <div>
           <p id="modal-kicker" class="text-[11px] uppercase tracking-[0.22em] text-[#e5b879]"></p>
-          <h2 id="modal-title" class="font-serif-display text-4xl font-semibold text-[#f8f2e8] mt-1 leading-tight"></h2>
+          <h2 id="modal-title" class="font-serif-display text-3xl sm:text-4xl font-semibold text-[#f8f2e8] mt-1 leading-tight"></h2>
         </div>
         <button id="modal-close" type="button"
-          class="w-9 h-9 rounded-full border border-[#e8d6ba]/30 hover:bg-[#e5b879] hover:text-[#1a1410] flex items-center justify-center text-lg transition-colors cursor-pointer shrink-0"
+          class="w-10 h-10 rounded-full bg-[#f2a7c1]/15 border border-[#f2a7c1]/55 text-[#ffdce8] hover:bg-[#f2a7c1] hover:text-[#1a1410] flex items-center justify-center text-lg transition-colors cursor-pointer shrink-0"
           aria-label="Close panel">
           ✕
         </button>
@@ -235,12 +295,27 @@
 
       <div id="modal-body" class="mt-6 space-y-5 text-sm leading-relaxed text-[#e6dac8]"></div>
 
-      <div class="mt-8 pt-5 border-t border-[#e8d6ba]/15 flex flex-wrap gap-2">
-        <button data-nav-section="bed" class="quick-nav px-3 py-1.5 rounded-full text-[11px] uppercase tracking-wider border border-[#e8d6ba]/25 hover:bg-[#e5b879] hover:text-[#1a1410] transition-colors cursor-pointer">Bed</button>
-        <button data-nav-section="sofa" class="quick-nav px-3 py-1.5 rounded-full text-[11px] uppercase tracking-wider border border-[#e8d6ba]/25 hover:bg-[#e5b879] hover:text-[#1a1410] transition-colors cursor-pointer">Sofa</button>
-        <button data-nav-section="rug" class="quick-nav px-3 py-1.5 rounded-full text-[11px] uppercase tracking-wider border border-[#e8d6ba]/25 hover:bg-[#e5b879] hover:text-[#1a1410] transition-colors cursor-pointer">Rug</button>
-        <button data-nav-section="bookshelf" class="quick-nav px-3 py-1.5 rounded-full text-[11px] uppercase tracking-wider border border-[#e8d6ba]/25 hover:bg-[#e5b879] hover:text-[#1a1410] transition-colors cursor-pointer">Bookshelf</button>
-        <button data-nav-section="painting" class="quick-nav px-3 py-1.5 rounded-full text-[11px] uppercase tracking-wider border border-[#e8d6ba]/25 hover:bg-[#e5b879] hover:text-[#1a1410] transition-colors cursor-pointer">Painting</button>
+      <div class="mt-6 pt-5 border-t border-[#e8d6ba]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="text-xs text-[#cbbca6]">
+          <span class="uppercase tracking-[0.18em] text-[10px] text-[#f2a7c1] block">Direct Inquiry</span>
+          <span id="contact-email-text" class="font-mono text-[#f5efe6]">studio@turningroom.example</span>
+        </div>
+        <button id="copy-email-btn" type="button"
+          class="ghost-btn px-3.5 py-2 rounded-full text-[10px] uppercase tracking-[0.18em] cursor-pointer self-start sm:self-auto">
+          Copy Email
+        </button>
+      </div>
+      <p id="copy-status" class="mt-2 text-[11px] text-[#f2a7c1] min-h-[1rem]" role="status" aria-live="polite"></p>
+
+      <div class="mt-4 pt-5 border-t border-[#e8d6ba]/15">
+        <p class="text-[10px] uppercase tracking-[0.2em] text-[#c7b7a0] mb-2.5">Jump to Room Section</p>
+        <div class="flex flex-wrap gap-2">
+          <button data-nav-section="bed" class="quick-nav px-3.5 py-2 rounded-full text-[11px] uppercase tracking-wider bg-[#f2a7c1]/12 border border-[#f2a7c1]/50 text-[#ffdce8] hover:bg-[#f2a7c1] hover:text-[#1a1410] transition-colors cursor-pointer">Bed</button>
+          <button data-nav-section="sofa" class="quick-nav px-3.5 py-2 rounded-full text-[11px] uppercase tracking-wider bg-[#f2a7c1]/12 border border-[#f2a7c1]/50 text-[#ffdce8] hover:bg-[#f2a7c1] hover:text-[#1a1410] transition-colors cursor-pointer">Sofa</button>
+          <button data-nav-section="rug" class="quick-nav px-3.5 py-2 rounded-full text-[11px] uppercase tracking-wider bg-[#f2a7c1]/12 border border-[#f2a7c1]/50 text-[#ffdce8] hover:bg-[#f2a7c1] hover:text-[#1a1410] transition-colors cursor-pointer">Rug</button>
+          <button data-nav-section="bookshelf" class="quick-nav px-3.5 py-2 rounded-full text-[11px] uppercase tracking-wider bg-[#f2a7c1]/12 border border-[#f2a7c1]/50 text-[#ffdce8] hover:bg-[#f2a7c1] hover:text-[#1a1410] transition-colors cursor-pointer">Bookshelf</button>
+          <button data-nav-section="painting" class="quick-nav px-3.5 py-2 rounded-full text-[11px] uppercase tracking-wider bg-[#f2a7c1]/12 border border-[#f2a7c1]/50 text-[#ffdce8] hover:bg-[#f2a7c1] hover:text-[#1a1410] transition-colors cursor-pointer">Painting</button>
+        </div>
       </div>
     </div>
   </div>
@@ -348,22 +423,41 @@
           items: [
             {
               tag: 'Artistic Statement',
+              category: 'print',
+              year: '2026',
+              role: 'Director & Designer',
               heading: 'Theatre as a Rotating Room',
               text: 'I am an experimental theatre practitioner, researcher, and writer interested in how private rooms become public stages—and how gravity, memory, and ensemble can flip a room until we see it fresh.'
             },
             {
               tag: 'Selected Works',
-              heading: '2021–2026 Catalogue',
+              category: 'spatial',
+              year: '2025',
+              role: 'Spatial Scenography',
+              heading: 'The Turning Room · Monograph & Set',
               text: 'The Turning Room (2026) · Under the Blue Chevron (2025) · Patchwork Listening (2024) · Archive of Shared Plates (2023) · Quiet Corridors (2022).'
             },
             {
               tag: 'Contact & Collaboration',
+              category: 'editorial',
+              year: 'Open',
+              role: 'Commissions & Residencies',
               heading: 'Open for Commissions & Dialogues',
               text: 'Available for residencies, dramaturgical consultation, lectures, and site-specific collaborations. Email: studio@turningroom.example · IG: @theturningroom'
             }
           ]
         }
       };
+
+      // Add editorial metadata defaults for graphic-design index filtering
+      Object.values(PORTFOLIO_DATA).forEach((section, sIdx) => {
+        const fallbackCats = ['editorial', 'spatial', 'print'];
+        section.items.forEach((item, iIdx) => {
+          if (!item.category) item.category = fallbackCats[(sIdx + iIdx) % fallbackCats.length];
+          if (!item.year) item.year = String(2026 - ((sIdx + iIdx) % 4));
+          if (!item.role) item.role = 'Editorial / Systems';
+        });
+      });
 
       // =========================================================================
       // 2. PROCEDURAL CANVAS TEXTURES (Matching the Bedroom Photo)
@@ -1225,7 +1319,7 @@
         isRotatingPortal = true;
         gravityIndex = (gravityIndex + 1) % 4;
         targetRoomRotZ -= Math.PI / 2;
-        gravityEl.textContent = `Gravity: ${GRAVITY_NAMES[gravityIndex]}`;
+        gravityEl.textContent = GRAVITY_NAMES[gravityIndex];
 
         flashEl.style.opacity = '1';
         setTimeout(() => { flashEl.style.opacity = '0'; }, 320);
@@ -1310,26 +1404,86 @@
       const modalKicker = document.getElementById('modal-kicker');
       const modalTitle = document.getElementById('modal-title');
       const modalBody = document.getElementById('modal-body');
+      const copyEmailBtn = document.getElementById('copy-email-btn');
+      const copyStatusEl = document.getElementById('copy-status');
+      let activeCategoryFilter = 'all';
+
+      function renderSectionItems(sectionId) {
+        const data = PORTFOLIO_DATA[sectionId];
+        const listEl = document.getElementById('modal-items-list');
+        if (!data || !listEl) return;
+
+        const filtered = activeCategoryFilter === 'all'
+          ? data.items
+          : data.items.filter(item => item.category === activeCategoryFilter);
+
+        const cards = filtered.length
+          ? filtered.map((item, idx) => `
+              <article class="work-card">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[10px] uppercase tracking-[0.18em] text-[#f2a7c1]">${item.tag}</span>
+                  <span class="text-[10px] font-mono text-[#c7b7a0]/80">${item.year} · 0${idx + 1}</span>
+                </div>
+                <h3 class="font-serif-display text-2xl text-[#f8f2e8] mt-1.5">${item.heading}</h3>
+                <p class="text-[11px] uppercase tracking-[0.14em] text-[#c7b7a0] mt-0.5">${item.role} · ${item.category}</p>
+                <p class="mt-2 text-[#d9cbb7] text-[13px] sm:text-[14px] leading-relaxed">${item.text}</p>
+              </article>
+            `).join('')
+          : `<p class="text-xs text-[#c7b7a0] py-4">No works in this discipline for ${data.title} yet. Try "All" or jump to another room object.</p>`;
+
+        listEl.innerHTML = cards;
+      }
 
       function openModal(sectionId) {
         const data = PORTFOLIO_DATA[sectionId];
         if (!data) return;
+        activeCategoryFilter = 'all';
+        copyStatusEl.textContent = '';
         modalKicker.textContent = data.kicker;
         modalTitle.textContent = data.title;
         modalBody.innerHTML = `
-          <p class="text-[#efe5d6] text-[15px] leading-relaxed">${data.intro}</p>
-          <div class="space-y-4 pt-2">
-            ${data.items.map(item => `
-              <article class="p-4 rounded-xl bg-white/[0.04] border border-[#e8d6ba]/15 hover:border-[#e5b879]/45 transition-colors">
-                <span class="text-[10px] uppercase tracking-[0.18em] text-[#e5b879]">${item.tag}</span>
-                <h3 class="font-serif-display text-2xl text-[#f8f2e8] mt-1">${item.heading}</h3>
-                <p class="mt-1.5 text-[#d9cbb7] text-[13px] leading-relaxed">${item.text}</p>
-              </article>
-            `).join('')}
+          <div class="rounded-2xl bg-[#f2a7c1]/10 border border-[#f2a7c1]/30 p-4">
+            <p class="text-[#f4ece0] text-[14px] sm:text-[15px] leading-relaxed">${data.intro}</p>
           </div>
+          <div class="flex flex-wrap items-center gap-1.5 pt-1" role="group" aria-label="Filter works by discipline">
+            <button type="button" data-filter="all" class="filter-pill is-active">All</button>
+            <button type="button" data-filter="editorial" class="filter-pill">Editorial</button>
+            <button type="button" data-filter="spatial" class="filter-pill">Spatial</button>
+            <button type="button" data-filter="print" class="filter-pill">Print</button>
+          </div>
+          <div id="modal-items-list" class="grid grid-cols-1 gap-3.5"></div>
         `;
+        renderSectionItems(sectionId);
+
+        modalBody.querySelectorAll('.filter-pill').forEach(pill => {
+          pill.addEventListener('click', () => {
+            activeCategoryFilter = pill.dataset.filter;
+            modalBody.querySelectorAll('.filter-pill').forEach(p => p.classList.toggle('is-active', p === pill));
+            renderSectionItems(sectionId);
+          });
+        });
+
+        document.querySelectorAll('.quick-nav').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.navSection === sectionId);
+        });
         modalEl.classList.add('open');
+        modalEl.dataset.activeSection = sectionId;
       }
+
+      copyEmailBtn.addEventListener('click', () => {
+        const emailText = document.getElementById('contact-email-text').textContent.trim();
+        try {
+          const tempInput = document.createElement('textarea');
+          tempInput.value = emailText;
+          document.body.appendChild(tempInput);
+          tempInput.select();
+          document.execCommand('copy');
+          document.body.removeChild(tempInput);
+          copyStatusEl.textContent = `Copied ${emailText}`;
+        } catch (err) {
+          copyStatusEl.textContent = `Email: ${emailText}`;
+        }
+      });
 
       function closeModal() {
         modalEl.classList.remove('open');
